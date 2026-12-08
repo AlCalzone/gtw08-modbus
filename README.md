@@ -143,11 +143,15 @@ Optional. Present when the appliance serves it, which heat pumps do.
 
 ### `zone_slots` (`dict[int, Zone]`)
 
-Zones by number, from 1. Only zones with a function are listed. Each `Zone` reads through three components: `config` once at setup, `readings` with the readings and `settings` with the settings.
+Zones by number, from 1. Only zones with a function are listed. Each `Zone` reads through four components: `config` and `identity` once at setup, `readings` with the readings and `settings` with the settings.
 
 - `number`: the zone's number.
 - `function_code`: the zone's function as the appliance reports it.
 - `function`: what the zone heats (`ZoneFunction`), with `is_dhw` and `is_room_heating`, or `None` for a code the manual does not list.
+- `zone_type`: the kind of demand the zone makes (`ZoneType`).
+- `name`: the zone's short name from the appliance's display, such as `CIRCA1`, or `None` when it has none.
+
+Setup reads `zone_type` and `name` once, from registers 640 to 644. They are `None` when the gateway refuses those registers.
 - `device_type`: the board that drives the zone.
 - `flow_temperature`: the flow temperature, or the tank temperature of a hot water zone, in °C.
 - `flow_setpoint`: the flow setpoint in effect, in °C.
@@ -220,6 +224,7 @@ Optional. Present when the gateway serves it. Every field is writable.
 - `BoardCategory`: `CU_GH`, `CU_OH`, `EHC`, `MK`, `SCB`, `EEC`, `GATEWAY`.
 - `ErrorType`: `LOCKING`, `BLOCKING`, `WARNING`.
 - `ZoneFunction`: `DISABLED`, `DIRECT`, `MIXING_CIRCUIT`, `SWIMMING_POOL`, `HIGH_TEMPERATURE`, `FAN_CONVECTOR`, `DHW_TANK`, `ELECTRICAL_DHW`, `TIME_PROGRAM`, `PROCESS_HEAT`, `DHW_LAYERED`, `DHW_INTERNAL_TANK`, `DHW_COMMERCIAL_TANK`, `OCCUPIED`, `DHW_PRIMARY`.
+- `ZoneType`: `NOT_PRESENT`, `CH_ONLY`, `CH_AND_COOLING`, `DHW`, `PROCESS_HEAT`, `SWIMMING_POOL`, `OTHER`.
 - `ZoneMode`: `SCHEDULING`, `MANUAL`, `OFF`, and the read-only `TEMPORARY` and `HOLIDAY`.
 - `ZoneActivity`: `OFF`, `ECO`, `COMFORT`, `ANTI_LEGIONELLA`.
 - `RemoteControlMode`: `TEMPERATURE_AND_POWER`, `POWER`, `TEMPERATURE`, `MONITORING_ONLY`.

@@ -131,7 +131,9 @@ HOLDING: dict[int, int | list[int]] = {
     **zone(
         1,
         {
+            640: 1,
             641: 1,  # direct
+            642: [0x4349, 0x5243, 0x4131],  # CIRCA1
             645: 0x0204,
             648: 4000,
             649: 0,
@@ -151,7 +153,9 @@ HOLDING: dict[int, int | list[int]] = {
     **zone(
         2,
         {
+            640: 3,
             641: 6,  # DHW tank
+            642: [0x4448, 0x5700, 0x0000],  # DHW
             645: 0x0204,
             648: 0,
             649: 1,
@@ -171,7 +175,9 @@ HOLDING: dict[int, int | list[int]] = {
     **zone(
         3,
         {
+            640: 1,
             641: 2,  # mixing circuit
+            642: [0x4349, 0x5243, 0x4200],  # CIRCB
             645: 0x1904,
             648: 0,
             649: 2,

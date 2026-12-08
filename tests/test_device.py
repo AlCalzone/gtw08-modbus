@@ -33,6 +33,7 @@ from gtw08_modbus import (
     RemoteHeatDemand,
     ZoneFunction,
     ZoneMode,
+    ZoneType,
 )
 from gtw08_modbus.boards import board_model
 
@@ -360,6 +361,10 @@ async def test_zones(appliance: Gtw08Appliance) -> None:
     assert direct.room_setpoint == 20.5
     assert direct.room_setpoint_manual == 21
     assert dhw.function is ZoneFunction.DHW_TANK
+    assert dhw.zone_type is ZoneType.DHW
+    assert dhw.name == "DHW"
+    assert direct.zone_type is ZoneType.CH_ONLY
+    assert direct.name == "CIRCA1"
     assert dhw.function.is_dhw
     assert mixing.number == 3
     assert mixing.mode is ZoneMode.OFF
@@ -426,6 +431,26 @@ async def test_a_zone_on_holiday(
     assert appliance.zone_slots[1].mode is ZoneMode.HOLIDAY
 
 
+@pytest.mark.parametrize(
+    ("words", "name"),
+    [
+        pytest.param([0, 0, 0], None, id="empty"),
+        pytest.param([0x4142, 0x0043, 0x4400], "AB", id="ends_at_zero"),
+        pytest.param([0x2020, 0x2020, 0x2020], None, id="blank"),
+        pytest.param([0xC341, 0x4243, 0x0000], "ABC", id="non_ascii_dropped"),
+    ],
+)
+async def test_zone_names(
+    mock_modbus_unit: MockModbusUnit, words: list[int], name: str | None
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.holding.update({642: words[0], 643: words[1], 644: words[2]})
+    appliance = Gtw08Appliance(mock_modbus_unit)
+    await appliance.async_update_readings()
+
+    assert appliance.zone_slots[1].name == name
+
+
 async def test_a_refused_zone_is_left_out_and_logged(
     mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -437,6 +462,44 @@ async def test_a_refused_zone_is_left_out_and_logged(
 
     assert list(appliance.zone_slots) == [1, 3]
     assert "Zone 2 refuses its registers" in caplog.text
+
+
+async def test_a_zone_without_a_name_is_kept(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.fail_read(1152, IllegalDataAddressError())
+    appliance = Gtw08Appliance(mock_modbus_unit)
+    await appliance.async_update_readings()
+
+    dhw = appliance.zone_slots[2]
+    assert dhw.function is ZoneFunction.DHW_TANK
+    assert dhw.zone_type is None
+    assert dhw.name is None
+    assert appliance.zone_slots[1].name == "CIRCA1"
+    assert await appliance.async_read_raw()
+
+
+async def test_an_unfetched_zone_name_keeps_the_zone(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.fail_read(1152, GatewayTargetError())
+    appliance = Gtw08Appliance(mock_modbus_unit, retry_delay=0)
+    report = await appliance.async_update()
+
+    assert list(appliance.zone_slots) == [1, 2, 3]
+    assert appliance.zone_slots[2].name is None
+    assert appliance.pending_blocks == ("zone_2",)
+    assert report.complete
+
+    mock_modbus_unit.fail_read(1152, None)
+    await appliance.async_update()
+
+    assert list(appliance.zone_slots) == [1, 2, 3]
+    assert appliance.zone_slots[2].name == "DHW"
+    assert not appliance.pending_blocks
+    assert await appliance.async_read_raw(["_zone_identities"])
 
 
 async def test_zone_count_bounds_the_probe(mock_modbus_unit: MockModbusUnit) -> None:

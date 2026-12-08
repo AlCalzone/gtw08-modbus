@@ -29,7 +29,7 @@ from .cascade import Cascade, ProducerSerial
 from .control import Fallback, SystemControl
 from .errors import GatewayNotReadyError, InvalidValueError, NoApplianceError
 from .model import UpdateReport
-from .zone import ZONE_COUNT, Zone
+from .zone import ZONE_COUNT, Zone, ZoneIdentity, zone_offset
 
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
@@ -62,7 +62,13 @@ READINGS = (
 )
 SETTINGS = ("system_control", "fallback", "zone_settings")
 # What setup reads once. Only async_read_raw() reads these again.
-SETUP = ("_setup_summary", "_board_types", "_serial", "_zone_configs")
+SETUP = (
+    "_setup_summary",
+    "_board_types",
+    "_serial",
+    "_zone_configs",
+    "_zone_identities",
+)
 
 # A probe returns whether it settled the block: found, or known to be absent.
 type _Probe = Callable[[], Awaitable[bool]]
@@ -136,6 +142,7 @@ class Gtw08Appliance(Device):
         self._setup_summary: BoardSummary | None = None
         self._board_types: ComponentGroup | None = None
         self._zone_configs: ComponentGroup | None = None
+        self._zone_identities: ComponentGroup | None = None
         self._serial: ProducerSerial | None = None
 
     @classmethod
@@ -227,7 +234,7 @@ class Gtw08Appliance(Device):
         self._pending.clear()
         self.board_list, self.boards = [], None
         self.zone_slots, self.zones, self.zone_settings = {}, None, None
-        self._zone_configs = self._serial = None
+        self._zone_configs = self._zone_identities = self._serial = None
         self.heat_pump = self.system_control = self.fallback = self.cascade = None
         self.serial_number = None
         summary = BoardSummary(unit)
@@ -367,12 +374,21 @@ class Gtw08Appliance(Device):
         """Keep zone ``number`` if the appliance reports a function for it."""
 
         async def probe() -> bool:
-            zone = Zone(self.modbus_unit, number)
-            if await read_optional(zone.config) is None:
-                _LOGGER.info("Zone %d refuses its registers, leaving it out", number)
-                return True
-            if zone.is_configured:
+            # A retry finds the zone already added and asks only for its identity
+            zone = self.zone_slots.get(number)
+            if zone is None:
+                zone = Zone(self.modbus_unit, number)
+                if await read_optional(zone.config) is None:
+                    _LOGGER.info(
+                        "Zone %d refuses its registers, leaving it out", number
+                    )
+                    return True
+                if not zone.is_configured:
+                    return True
                 self._add_zone(zone)
+            identity = ZoneIdentity(self.modbus_unit, base_offset=zone_offset(number))
+            zone.identity = await read_optional(identity)
+            self._add_zone(zone)
             return True
 
         return probe
@@ -385,6 +401,9 @@ class Gtw08Appliance(Device):
         self.zones = ComponentGroup(unit, [zone.readings for zone in zones])
         self.zone_settings = ComponentGroup(unit, [zone.settings for zone in zones])
         self._zone_configs = ComponentGroup(unit, [zone.config for zone in zones])
+        self._zone_identities = ComponentGroup(
+            unit, [zone.identity for zone in zones if zone.identity is not None]
+        )
 
     async def _async_prepare_readings(self) -> None:
         """Set up, then ask again for the blocks setup gave up on."""
