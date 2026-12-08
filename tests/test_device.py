@@ -156,6 +156,39 @@ async def test_a_poll_asks_only_once_more(
     assert set(report.failed) == {"appliance"}
 
 
+async def test_a_timeout_on_the_second_read_is_a_failure(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
+) -> None:
+    await appliance.async_update_readings()
+    original = mock_modbus_unit.read_holding_registers
+    errors = [GatewayTargetError(), ModbusTimeoutError()]
+
+    async def read(address: int, count: int) -> list[int]:
+        if address == 400:
+            raise errors.pop(0)
+        return await original(address, count)
+
+    mock_modbus_unit.read_holding_registers = read  # type: ignore[method-assign]
+    report = await appliance.async_poll(["appliance"])
+
+    assert isinstance(report.failed["appliance"], ModbusTimeoutError)
+
+
+async def test_a_poll_asks_again_only_for_its_own_components(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
+) -> None:
+    await appliance.async_update_readings()
+    mock_modbus_unit.fail_read(400, GatewayTargetError())
+    report = await appliance.async_poll(["appliance"])
+    calls = fail_first_reads(mock_modbus_unit, 400, 0, GatewayTargetError())
+
+    report = await appliance.async_poll(["system_status"], report)
+
+    assert calls[0] == 0
+    assert "system_status" in report.updated
+    assert set(report.failed) == {"appliance"}
+
+
 async def test_a_poll_does_not_ask_again_for_a_refused_block(
     appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
 ) -> None:

@@ -421,19 +421,24 @@ class Gtw08Appliance(Device):
         still fetching it. Such a component gets one more read after
         ``retry_delay``.
         """
+        names = list(names)
         report = await super().async_poll(names, report)
         retry = [
             name
-            for name, err in report.failed.items()
-            if isinstance(err, FETCHING_ERRORS)
+            for name in names
+            if isinstance(report.failed.get(name), FETCHING_ERRORS)
         ]
         if not retry:
             return report
         _LOGGER.debug("Asking again for %s", ", ".join(retry))
         await asyncio.sleep(self._retry_delay)
+        # Keep the first failures in the report until the retry replaces them,
+        # so a timeout on the retry counts as a failure
+        report = await super().async_poll(retry, report)
         for name in retry:
-            del report.failed[name]
-        return await super().async_poll(retry, report)
+            if name in report.updated:
+                del report.failed[name]
+        return report
 
     async def async_update_readings(self) -> UpdateReport:
         """Refresh what the appliance measures, and its zones."""
