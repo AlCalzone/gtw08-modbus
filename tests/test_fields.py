@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+from modbus_connection.mock import MockModbusUnit
 from modbus_connection.model import Component
 
 from gtw08_modbus import (
@@ -218,3 +220,23 @@ async def test_every_field(appliance: Gtw08Appliance) -> None:
         zone = appliance.zone_slots[number]
         for part, expected in parts.items():
             _assert_fields(getattr(zone, part), expected)
+
+
+@pytest.mark.parametrize(
+    ("raw", "hours"),
+    [
+        pytest.param(0xFFFE, 131068, id="largest"),
+        pytest.param(0xFFFF, None, id="not_available"),
+    ],
+)
+async def test_service_hours_count_in_steps_of_2(
+    appliance: Gtw08Appliance,
+    mock_modbus_unit: MockModbusUnit,
+    raw: int,
+    hours: int | None,
+) -> None:
+    mock_modbus_unit.holding.update({514: raw, 515: raw})
+    await appliance.async_update_readings()
+
+    assert appliance.service.hours_producing_since_service == hours
+    assert appliance.service.hours_since_service == hours
