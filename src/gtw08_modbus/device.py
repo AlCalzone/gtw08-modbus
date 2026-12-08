@@ -412,6 +412,29 @@ class Gtw08Appliance(Device):
             async with self._setup_lock:
                 await self._async_probe_pending()
 
+    async def async_poll(
+        self, names: Iterable[str], report: UpdateReport | None = None
+    ) -> UpdateReport:
+        """Read each named component, and ask once more for one still fetching.
+
+        A running gateway answers a random block now and then as if it were
+        still fetching it. Such a component gets one more read after
+        ``retry_delay``.
+        """
+        report = await super().async_poll(names, report)
+        retry = [
+            name
+            for name, err in report.failed.items()
+            if isinstance(err, FETCHING_ERRORS)
+        ]
+        if not retry:
+            return report
+        _LOGGER.debug("Asking again for %s", ", ".join(retry))
+        await asyncio.sleep(self._retry_delay)
+        for name in retry:
+            del report.failed[name]
+        return await super().async_poll(retry, report)
+
     async def async_update_readings(self) -> UpdateReport:
         """Refresh what the appliance measures, and its zones."""
         await self._async_prepare_readings()

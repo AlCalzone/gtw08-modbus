@@ -130,6 +130,44 @@ async def test_detect_retries_while_a_poll_meets_an_unfetched_register(
     assert appliance.detect_report.complete
 
 
+@FETCHING
+async def test_a_poll_asks_again_for_an_unfetched_block(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit, error: Exception
+) -> None:
+    await appliance.async_update_readings()
+    calls = fail_first_reads(mock_modbus_unit, 400, 1, error)
+
+    report = await appliance.async_update_readings()
+
+    assert calls[0] == 2
+    assert report.complete
+    assert "appliance" in report.updated
+
+
+async def test_a_poll_asks_only_once_more(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
+) -> None:
+    await appliance.async_update_readings()
+    calls = fail_first_reads(mock_modbus_unit, 400, 5, GatewayTargetError())
+
+    report = await appliance.async_update_readings()
+
+    assert calls[0] == 2
+    assert set(report.failed) == {"appliance"}
+
+
+async def test_a_poll_does_not_ask_again_for_a_refused_block(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
+) -> None:
+    await appliance.async_update_readings()
+    calls = fail_first_reads(mock_modbus_unit, 400, 5, IllegalDataAddressError())
+
+    report = await appliance.async_update_readings()
+
+    assert calls[0] == 1
+    assert set(report.failed) == {"appliance"}
+
+
 async def test_detect_returns_a_partial_report_after_the_last_attempt(
     mock_modbus_unit: MockModbusUnit,
 ) -> None:
