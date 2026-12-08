@@ -374,16 +374,21 @@ class Gtw08Appliance(Device):
         """Keep zone ``number`` if the appliance reports a function for it."""
 
         async def probe() -> bool:
-            zone = Zone(self.modbus_unit, number)
-            if await read_optional(zone.config) is None:
-                _LOGGER.info("Zone %d refuses its registers, leaving it out", number)
-                return True
-            if zone.is_configured:
-                identity = ZoneIdentity(
-                    self.modbus_unit, base_offset=zone_offset(number)
-                )
-                zone.identity = await read_optional(identity)
+            # A retry finds the zone already added and asks only for its identity
+            zone = self.zone_slots.get(number)
+            if zone is None:
+                zone = Zone(self.modbus_unit, number)
+                if await read_optional(zone.config) is None:
+                    _LOGGER.info(
+                        "Zone %d refuses its registers, leaving it out", number
+                    )
+                    return True
+                if not zone.is_configured:
+                    return True
                 self._add_zone(zone)
+            identity = ZoneIdentity(self.modbus_unit, base_offset=zone_offset(number))
+            zone.identity = await read_optional(identity)
+            self._add_zone(zone)
             return True
 
         return probe

@@ -480,6 +480,28 @@ async def test_a_zone_without_a_name_is_kept(
     assert await appliance.async_read_raw()
 
 
+async def test_an_unfetched_zone_name_keeps_the_zone(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.fail_read(1152, GatewayTargetError())
+    appliance = Gtw08Appliance(mock_modbus_unit, retry_delay=0)
+    report = await appliance.async_update()
+
+    assert list(appliance.zone_slots) == [1, 2, 3]
+    assert appliance.zone_slots[2].name is None
+    assert appliance.pending_blocks == ("zone_2",)
+    assert report.complete
+
+    mock_modbus_unit.fail_read(1152, None)
+    await appliance.async_update()
+
+    assert list(appliance.zone_slots) == [1, 2, 3]
+    assert appliance.zone_slots[2].name == "DHW"
+    assert not appliance.pending_blocks
+    assert await appliance.async_read_raw(["_zone_identities"])
+
+
 async def test_zone_count_bounds_the_probe(mock_modbus_unit: MockModbusUnit) -> None:
     seed(mock_modbus_unit)
     mock_modbus_unit.holding[189] = 1
