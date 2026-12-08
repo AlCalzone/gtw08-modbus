@@ -485,6 +485,7 @@ async def test_zone_writes(
         pytest.param("room_setpoint_manual", -1, id="uint16_negative"),
         pytest.param("room_setpoint_manual", 6553.5, id="uint16_not_available"),
         pytest.param("mode_setting", 7, id="enum_not_a_member"),
+        pytest.param("mode_setting", 4, id="holiday_by_number"),
     ],
 )
 async def test_writes_out_of_range_are_refused(
