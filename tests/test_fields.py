@@ -78,8 +78,8 @@ EXPECTED: dict[str, dict[str, Any]] = {
     "service": {
         "service_required": False,
         "notification": ServiceNotification.A,
-        "hours_producing_since_service": 1500,
-        "hours_since_service": 4000,
+        "hours_producing_since_service": 3000,
+        "hours_since_service": 8000,
         "starts_since_service": 321,
     },
     "summary": {"any_error": False},

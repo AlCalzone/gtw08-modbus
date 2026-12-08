@@ -115,12 +115,11 @@ class Service(Gtw08Component):
     """Display code AM011."""
     notification = enum8(513, ServiceNotification)
     """The current or upcoming service notification."""
-    # The manual gives registers 514 and 515 a resolution of "2 hours". It is
-    # unclear whether that is a factor, so they are read as plain hours until
-    # a real appliance settles it.
-    hours_producing_since_service = uint16(514, unit="h")
+    # The register map gives registers 514 and 515 a unit of "2 hours", with
+    # the example 0x500 = 2560 hours.
+    hours_producing_since_service = uint16(514, 2, unit="h")
     """Display code AC002."""
-    hours_since_service = uint16(515, unit="h")
+    hours_since_service = uint16(515, 2, unit="h")
     """Display code AC003."""
     starts_since_service = uint32(516)
     """Display code AC004."""
