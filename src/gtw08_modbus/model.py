@@ -36,8 +36,10 @@ __all__ = [
     "uint32",
 ]
 
-# What the gateway sends for a value it has no reading for.
-INT16_NOT_AVAILABLE = frozenset({0x7FFF, 0x8000})
+# What the gateway sends for a value it has no reading for. A real GTW-08 sent
+# 0xFFFF for a heat pump's flue gas temperature, so a reading of exactly -1
+# raw, such as -0.01 °C, is lost too.
+INT16_NOT_AVAILABLE = frozenset({0x7FFF, 0x8000, 0xFFFF})
 UINT8_NOT_AVAILABLE = 0xFF
 UINT16_NOT_AVAILABLE = 0xFFFF
 UINT32_NOT_AVAILABLE = 0xFFFFFFFF
@@ -80,12 +82,14 @@ def _in_range(
     *,
     minimum: float | None = None,
     maximum: float | None = None,
+    excluded: frozenset[int] = frozenset(),
 ) -> WriteValidator:
     """Reject a value whose encoded form falls outside ``low`` to ``high``.
 
     The raw bounds leave out the "not available" values, so a write can never
     send one. ``minimum`` and ``maximum`` narrow the range to what the manual
-    allows, in the field's unit.
+    allows, in the field's unit. ``excluded`` lists raw values inside the range
+    that mean "not available".
     """
     decimals = _decimals(scale)
 
@@ -110,6 +114,8 @@ def _in_range(
             raise InvalidValueError(
                 f"{value} is outside {low * scale:g} to {high * scale:g}"
             )
+        if raw in excluded:
+            raise InvalidValueError(f"{value} would send the not-available value")
         return value
 
     return validate
@@ -151,7 +157,9 @@ def int16(
         signed=True,
         nan=INT16_NOT_AVAILABLE,
         unit=unit,
-        writable=_in_range(-0x7FFF, 0x7FFE, scale) if writable else False,
+        writable=_in_range(-0x7FFF, 0x7FFE, scale, excluded=frozenset({-1}))
+        if writable
+        else False,
         force_fc16=writable,
     )
 
