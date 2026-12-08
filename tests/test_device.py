@@ -189,6 +189,17 @@ async def test_a_poll_asks_again_only_for_its_own_components(
     assert set(report.failed) == {"appliance"}
 
 
+async def test_an_earlier_success_hides_no_failed_retry(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
+) -> None:
+    report = await appliance.async_poll(["appliance"])
+    mock_modbus_unit.fail_read(400, GatewayTargetError())
+
+    report = await appliance.async_poll(["appliance"], report)
+
+    assert set(report.failed) == {"appliance"}
+
+
 async def test_a_poll_does_not_ask_again_for_a_refused_block(
     appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
 ) -> None:
