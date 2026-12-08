@@ -392,7 +392,8 @@ async def test_zones_read_at_their_own_addresses(
         pytest.param(0, False, None, id="disabled"),
         pytest.param(0xFF, False, None, id="not_available"),
         pytest.param(20, True, None, id="unknown_code"),
-        pytest.param(13, True, ZoneFunction.OCCUPIED, id="last_listed"),
+        pytest.param(13, True, ZoneFunction.OCCUPIED, id="occupied"),
+        pytest.param(254, True, ZoneFunction.DHW_PRIMARY, id="dhw_primary"),
     ],
 )
 async def test_which_zones_are_kept(
@@ -409,6 +410,20 @@ async def test_which_zones_are_kept(
     assert (1 in appliance.zone_slots) is kept
     if kept:
         assert appliance.zone_slots[1].function is function
+
+
+def test_dhw_primary_is_hot_water() -> None:
+    assert ZoneFunction.DHW_PRIMARY.is_dhw
+    assert not ZoneFunction.DHW_PRIMARY.is_room_heating
+
+
+async def test_a_zone_on_holiday(
+    appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
+) -> None:
+    mock_modbus_unit.holding[1108] = 4
+    await appliance.async_update_readings()
+
+    assert appliance.zone_slots[1].mode is ZoneMode.HOLIDAY
 
 
 async def test_a_refused_zone_is_left_out_and_logged(
@@ -455,6 +470,8 @@ async def test_zone_writes(
     assert {write.register_type for write in writes} == {"holding"}
     with pytest.raises(ValueError, match="temporary"):
         await mixing.async_write_mode(ZoneMode.TEMPORARY)
+    with pytest.raises(InvalidValueError, match="HOLIDAY cannot be written"):
+        await mixing.async_write_mode(ZoneMode.HOLIDAY)
     with pytest.raises(AttributeError):
         await mixing.write("flow_temperature", 30)
 
@@ -468,6 +485,7 @@ async def test_zone_writes(
         pytest.param("room_setpoint_manual", -1, id="uint16_negative"),
         pytest.param("room_setpoint_manual", 6553.5, id="uint16_not_available"),
         pytest.param("mode_setting", 7, id="enum_not_a_member"),
+        pytest.param("mode_setting", 4, id="holiday_by_number"),
     ],
 )
 async def test_writes_out_of_range_are_refused(

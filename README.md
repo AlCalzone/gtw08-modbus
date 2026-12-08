@@ -64,7 +64,7 @@ Every value is `None` until the first update. Each update returns an `UpdateRepo
 - **Remote control:** while `system_control.mode` is anything but `MONITORING_ONLY`, the appliance ignores the heat demand of its zones. A failed `async_request()` puts it back to `MONITORING_ONLY`.
 - **Missing values:** a value the appliance does not have, such as the flue gas temperature of a heat pump, stays `None`.
 - **Write ranges:** a write outside the field's range, or one that would send a "not available" value, raises `InvalidValueError` before anything is sent. So does a value of the wrong type, such as `True` or a member of another enum.
-- **Testing:** built from the manufacturer's configuration manual 7854678 (September 2023) and tested against modbus-connection's mock, and read once from a real gateway on an EHC-16 heat pump. A real gateway sent 0xFFFF as "not available" for a signed value, so a signed value of exactly -1 raw, such as -0.01 °C, also reads as `None`. These readings of the manual still need a real gateway to confirm: the other "not available" values, the zone function codes, the 512-register zone step, whether service hours count in steps of 2, how the gateway answers for a block the appliance lacks, and whether it refuses all of registers 400 to 404 when a boiler lacks the heat pump temperatures or a heat pump the flue gas temperature, and whether the 0-10 V input at register 21027 really takes up to 25 V as table 55 says.
+- **Testing:** built from the manufacturer's configuration manual 7854678 (September 2023) and tested against modbus-connection's mock, and read once from a real gateway on an EHC-16 heat pump. A real gateway sent 0xFFFF as "not available" for a signed value, so a signed value of exactly -1 raw, such as -0.01 °C, also reads as `None`. These readings of the manual still need a real gateway to confirm: the other "not available" values, whether service hours count in steps of 2, how the gateway answers for a block the appliance lacks, and whether it refuses all of registers 400 to 404 when a boiler lacks the heat pump temperatures or a heat pump the flue gas temperature, and whether the 0-10 V input at register 21027 really takes up to 25 V as table 55 says.
 
 ## API
 
@@ -219,8 +219,8 @@ Optional. Present when the gateway serves it. Every field is writable.
 - `ServiceNotification`: `NONE`, `A`, `B`, `C`, `CUSTOM`, `D`.
 - `BoardCategory`: `CU_GH`, `CU_OH`, `EHC`, `MK`, `SCB`, `EEC`, `GATEWAY`.
 - `ErrorType`: `LOCKING`, `BLOCKING`, `WARNING`.
-- `ZoneFunction`: `DISABLED`, `DIRECT`, `MIXING_CIRCUIT`, `SWIMMING_POOL`, `HIGH_TEMPERATURE`, `FAN_CONVECTOR`, `DHW_TANK`, `ELECTRICAL_DHW`, `TIME_PROGRAM`, `PROCESS_HEAT`, `DHW_LAYERED`, `DHW_INTERNAL_TANK`, `DHW_COMMERCIAL_TANK`, `OCCUPIED`.
-- `ZoneMode`: `SCHEDULING`, `MANUAL`, `OFF`, `TEMPORARY`.
+- `ZoneFunction`: `DISABLED`, `DIRECT`, `MIXING_CIRCUIT`, `SWIMMING_POOL`, `HIGH_TEMPERATURE`, `FAN_CONVECTOR`, `DHW_TANK`, `ELECTRICAL_DHW`, `TIME_PROGRAM`, `PROCESS_HEAT`, `DHW_LAYERED`, `DHW_INTERNAL_TANK`, `DHW_COMMERCIAL_TANK`, `OCCUPIED`, `DHW_PRIMARY`.
+- `ZoneMode`: `SCHEDULING`, `MANUAL`, `OFF`, and the read-only `TEMPORARY` and `HOLIDAY`.
 - `ZoneActivity`: `OFF`, `ECO`, `COMFORT`, `ANTI_LEGIONELLA`.
 - `RemoteControlMode`: `TEMPERATURE_AND_POWER`, `POWER`, `TEMPERATURE`, `MONITORING_ONLY`.
 - `RemoteHeatDemand`: `STANDBY`, `HEATING`, `COOLING`.
