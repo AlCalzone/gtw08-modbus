@@ -244,11 +244,19 @@ async def test_values_the_appliance_does_not_have(
     appliance: Gtw08Appliance, mock_modbus_unit: MockModbusUnit
 ) -> None:
     mock_modbus_unit.holding.update(
-        {409: 0xFF, 411: 0xFF, 400: 0x8000, 402: 0xFFFF, 419: [0xFFFF] * 2}
+        {
+            409: 0xFF,
+            411: 0xFF,
+            400: 0x8000,
+            402: 0xFFFF,
+            419: [0xFFFF] * 2,
+            1614: 0xFFFF,  # zone 2, the hot water tank, has no room setpoint
+        }
     )
     await appliance.async_update_readings()
 
     assert appliance.appliance.flue_gas_temperature is None
+    assert appliance.zone_slots[2].room_setpoint is None
 
     assert appliance.appliance.water_pressure is None
     assert appliance.appliance.status is None
@@ -882,6 +890,9 @@ async def test_remote_control_takes_only_members(appliance: Gtw08Appliance) -> N
         pytest.param("fallback", "temperature", -327.67, True, id="i16_bottom"),
         pytest.param("fallback", "temperature", -327.675, False, id="i16_low_half"),
         pytest.param("fallback", "temperature", -0.01, False, id="i16_minus_one"),
+        pytest.param(
+            "fallback", "temperature", -0.014, False, id="i16_rounds_to_minus_one"
+        ),
         pytest.param("fallback", "temperature", float("nan"), False, id="nan"),
         pytest.param("fallback", "temperature", True, False, id="bool"),
         pytest.param("fallback", "temperature", "20", False, id="string"),
