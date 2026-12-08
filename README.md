@@ -59,7 +59,7 @@ Every value is `None` until the first update. Each update returns an `UpdateRepo
 
 ## Gotchas
 
-- **Lazy gateway:** the gateway fetches each value from the appliance the first time it is asked, and answers `GatewayTargetError` until it has it. Setup and `async_detect()` ask again, within about eight seconds by default. An optional block still unfetched after that is listed in `pending_blocks`. Readings updates ask for it again, less often each time it stays unanswered. A later poll can list a component as failed once.
+- **Lazy gateway:** the gateway fetches each value from the appliance the first time it is asked, and answers `GatewayTargetError`, `GatewayPathUnavailableError` or `IllegalDataValueError` until it has it. Only a `GatewayPathUnavailableError` for the board count means there is no appliance. Setup and `async_detect()` ask again, within about eight seconds by default. An optional block still unfetched after that is listed in `pending_blocks`. Readings updates ask for it again, less often each time it stays unanswered. A later poll can list a component as failed once.
 - **Static values:** the board count, zone count, board types and zone functions are read once, at setup. A board or zone added later needs a new `Gtw08Appliance`.
 - **Remote control:** while `system_control.mode` is anything but `MONITORING_ONLY`, the appliance ignores the heat demand of its zones. A failed `async_request()` puts it back to `MONITORING_ONLY`.
 - **Missing values:** a value the appliance does not have, such as the flue gas temperature of a heat pump, stays `None`.

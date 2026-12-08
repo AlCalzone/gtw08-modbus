@@ -8,6 +8,7 @@ from modbus_connection import (
     GatewayPathUnavailableError,
     GatewayTargetError,
     IllegalDataAddressError,
+    IllegalDataValueError,
     ModbusConnectionError,
     ModbusTimeoutError,
 )
@@ -103,12 +104,20 @@ async def test_detect_retries_while_setup_meets_an_unfetched_register(
     assert appliance.model == "EHC-04"
 
 
+FETCHING = pytest.mark.parametrize(
+    "error",
+    [GatewayTargetError(), GatewayPathUnavailableError(), IllegalDataValueError()],
+    ids=["0x0B", "0x0A", "0x03"],
+)
+
+
+@FETCHING
 async def test_detect_retries_while_a_poll_meets_an_unfetched_register(
-    mock_modbus_unit: MockModbusUnit,
+    mock_modbus_unit: MockModbusUnit, error: Exception
 ) -> None:
     seed(mock_modbus_unit)
     # Setup reads no register 400, so the first failure lands in the report
-    calls = fail_first_reads(mock_modbus_unit, 400, 1, GatewayTargetError())
+    calls = fail_first_reads(mock_modbus_unit, 400, 1, error)
 
     appliance = await Gtw08Appliance.async_detect(mock_modbus_unit, retry_delay=0)
 
@@ -150,6 +159,18 @@ async def test_an_empty_l_bus_is_no_appliance(
     with pytest.raises(NoApplianceError) as err:
         await Gtw08Appliance.async_detect(mock_modbus_unit)
     assert isinstance(err.value, Gtw08Error)
+
+
+async def test_no_appliance_only_from_the_board_count(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.fail_read(7001, GatewayPathUnavailableError())
+    appliance = Gtw08Appliance(mock_modbus_unit, retry_delay=0)
+    await appliance.async_update()
+
+    assert appliance.model == "EHC-04"
+    assert appliance.pending_blocks == ("cascade",)
 
 
 async def test_setup_rejects_a_gateway_without_boards(
@@ -644,11 +665,12 @@ async def test_optional_blocks_the_gateway_refuses(
     assert appliance.settings_components == ("zone_settings",)
 
 
+@FETCHING
 async def test_an_unfetched_optional_block_is_asked_for_again(
-    mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture
+    mock_modbus_unit: MockModbusUnit, caplog: pytest.LogCaptureFixture, error: Exception
 ) -> None:
     seed(mock_modbus_unit)
-    mock_modbus_unit.fail_read(9230, GatewayTargetError())
+    mock_modbus_unit.fail_read(9230, error)
     appliance = Gtw08Appliance(mock_modbus_unit, retry_delay=0)
     await appliance.async_update()
 

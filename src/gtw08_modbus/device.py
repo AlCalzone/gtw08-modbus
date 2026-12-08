@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Self
 from modbus_connection import (
     GatewayPathUnavailableError,
     GatewayTargetError,
+    IllegalDataValueError,
     ModbusConnectionError,
     ModbusError,
     ModbusTimeoutError,
@@ -39,7 +40,13 @@ DEFAULT_UNIT_ID = 100
 """The gateway's address with its rotary dial at 0. Positions 1 to F add 1 to 15."""
 
 # The gateway answers a register it has not fetched from the appliance yet
-# with exception 0x0B. It has the value on a later try.
+# with exception 0x0B, 0x0A or 0x03. It has the value on a later try. A real
+# GTW-08 answered 0x0A and 0x03 for blocks it served a few seconds later.
+FETCHING_ERRORS = (
+    GatewayTargetError,
+    GatewayPathUnavailableError,
+    IllegalDataValueError,
+)
 DETECT_ATTEMPTS = 5
 DETECT_RETRY_DELAY = 2.0
 
@@ -75,7 +82,7 @@ class _Pending:
 
 def _still_fetching(report: UpdateReport) -> bool:
     """Whether a component failed only because the gateway is still fetching."""
-    return any(isinstance(err, GatewayTargetError) for err in report.failed.values())
+    return any(isinstance(err, FETCHING_ERRORS) for err in report.failed.values())
 
 
 class Gtw08Appliance(Device):
@@ -291,7 +298,7 @@ class Gtw08Appliance(Device):
         """Run one probe; ``False`` while the gateway is still fetching."""
         try:
             return await probe()
-        except GatewayTargetError:
+        except FETCHING_ERRORS:
             _LOGGER.debug("%s not fetched yet", name)
             return False
 
