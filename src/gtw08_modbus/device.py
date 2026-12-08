@@ -153,15 +153,22 @@ class Gtw08Appliance(Device):
         appliance. The last update's report is in ``detect_report``. Raises
         ``NoApplianceError`` when the gateway reports no appliance,
         ``GatewayNotReadyError`` when it still has no board count after the
-        last attempt, and ``ModbusError`` when it does not answer.
+        last attempt, and ``ModbusError`` when it does not answer. A gateway
+        that answers 0x0A for the board summary on every attempt raises
+        ``NoApplianceError`` after the last one.
         """
         device = cls(unit, timeout=timeout, attempts=attempts, retry_delay=retry_delay)
         last = device._attempts
         for attempt in range(1, last + 1):
             try:
                 report = await device.async_update()
-            except (GatewayTargetError, GatewayNotReadyError):
-                if attempt == last:
+            except (*FETCHING_ERRORS, GatewayNotReadyError, NoApplianceError) as err:
+                # Right after booting, the gateway also answers 0x0A for the
+                # board summary. Only a board count of 0 is final at once.
+                lost_l_bus = isinstance(err.__cause__, GatewayPathUnavailableError)
+                if attempt == last or (
+                    isinstance(err, NoApplianceError) and not lost_l_bus
+                ):
                     raise
             else:
                 device.detect_report = report

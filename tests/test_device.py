@@ -92,23 +92,25 @@ async def test_detect_finds_boards_zones_and_blocks(
     assert appliance.detect_report.complete
 
 
-async def test_detect_retries_while_setup_meets_an_unfetched_register(
-    mock_modbus_unit: MockModbusUnit,
-) -> None:
-    seed(mock_modbus_unit)
-    calls = fail_first_reads(mock_modbus_unit, 128, 1, GatewayTargetError())
-
-    appliance = await Gtw08Appliance.async_detect(mock_modbus_unit, retry_delay=0)
-
-    assert calls[0] == 2
-    assert appliance.model == "EHC-04"
-
-
 FETCHING = pytest.mark.parametrize(
     "error",
     [GatewayTargetError(), GatewayPathUnavailableError(), IllegalDataValueError()],
     ids=["0x0B", "0x0A", "0x03"],
 )
+
+
+@FETCHING
+@pytest.mark.parametrize("address", [128, 189], ids=["board_count", "zone_count"])
+async def test_detect_retries_while_setup_meets_an_unfetched_register(
+    mock_modbus_unit: MockModbusUnit, error: Exception, address: int
+) -> None:
+    seed(mock_modbus_unit)
+    calls = fail_first_reads(mock_modbus_unit, address, 1, error)
+
+    appliance = await Gtw08Appliance.async_detect(mock_modbus_unit, retry_delay=0)
+
+    assert calls[0] == 2
+    assert appliance.model == "EHC-04"
 
 
 @FETCHING
@@ -157,11 +159,20 @@ async def test_an_empty_l_bus_is_no_appliance(
     mock_modbus_unit.fail_requests(GatewayPathUnavailableError())
 
     with pytest.raises(NoApplianceError) as err:
-        await Gtw08Appliance.async_detect(mock_modbus_unit)
+        await Gtw08Appliance.async_detect(mock_modbus_unit, attempts=3, retry_delay=0)
     assert isinstance(err.value, Gtw08Error)
+    assert read_starts(mock_modbus_unit) == [128, 128, 128]
 
 
-async def test_no_appliance_only_from_the_board_count(
+async def test_detect_stops_at_a_board_count_of_zero(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    with pytest.raises(NoApplianceError):
+        await Gtw08Appliance.async_detect(mock_modbus_unit, retry_delay=0)
+    assert read_starts(mock_modbus_unit) == [128, 189]
+
+
+async def test_a_0x0a_on_an_optional_block_leaves_it_pending(
     mock_modbus_unit: MockModbusUnit,
 ) -> None:
     seed(mock_modbus_unit)
@@ -1014,11 +1025,12 @@ async def test_setup_starts_over_after_a_failure(
     assert appliance.heat_pump is heat_pump
 
 
+@FETCHING
 async def test_pending_blocks_are_asked_for_less_often(
-    mock_modbus_unit: MockModbusUnit,
+    mock_modbus_unit: MockModbusUnit, error: Exception
 ) -> None:
     seed(mock_modbus_unit)
-    mock_modbus_unit.fail_read(9230, GatewayTargetError())
+    mock_modbus_unit.fail_read(9230, error)
     appliance = Gtw08Appliance(mock_modbus_unit, retry_delay=0)
     await appliance.async_update()
     asked: list[int] = []
