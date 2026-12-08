@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from modbus_connection import ModbusUnit
+from modbus_connection.model import string
 
-from .enums import ZoneActivity, ZoneFunction, ZoneMode
+from .enums import ZoneActivity, ZoneFunction, ZoneMode, ZoneType
 from .model import Gtw08Component, bool8, enum8, int16, uint8, uint16, uint32
 
 ZONE_COUNT = 12
@@ -20,8 +21,11 @@ ZONE_STRIDE = 512
 class ZoneConfig(Gtw08Component):
     """What a zone is. Read once, at setup."""
 
+    zone_type = enum8(640, ZoneType)
     function_code = uint8(641)
     """Display code CP02X, undecoded."""
+    short_name = string(642, 3)
+    """The name the appliance's display shows, such as ``CIRCA1``."""
     device_type = uint16(645)
     """The board that drives the zone, coded like ``Board.device_type``."""
 
@@ -100,6 +104,18 @@ class Zone:
         if code is None or code not in ZoneFunction:
             return None
         return ZoneFunction(code)
+
+    @property
+    def zone_type(self) -> ZoneType | None:
+        """The kind of demand the zone makes."""
+        return self.config.zone_type
+
+    @property
+    def name(self) -> str | None:
+        """The zone's short name from the appliance's display, if it has one."""
+        # The string ends at its first zero byte when it is shorter than 6 characters
+        name = (self.config.short_name or "").split("\x00", 1)[0].strip()
+        return name or None
 
     @property
     def is_configured(self) -> bool:

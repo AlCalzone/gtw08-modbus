@@ -334,6 +334,20 @@ _ROOM_HEATING_FUNCTIONS = frozenset(
 )
 
 
+class ZoneType(IntEnum):
+    """Registers 640, 1152, ...: the kind of demand a zone makes."""
+
+    NOT_PRESENT = 0
+    CH_ONLY = 1
+    """Central heating."""
+    CH_AND_COOLING = 2
+    DHW = 3
+    PROCESS_HEAT = 4
+    SWIMMING_POOL = 5
+    OTHER = 254
+    """For example a time program."""
+
+
 class ZoneMode(IntEnum):
     """Registers 649, 1108, ... (display codes CP32X, CM12X): how a zone is run."""
 

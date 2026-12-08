@@ -33,6 +33,7 @@ from gtw08_modbus import (
     RemoteHeatDemand,
     ZoneFunction,
     ZoneMode,
+    ZoneType,
 )
 from gtw08_modbus.boards import board_model
 
@@ -360,6 +361,10 @@ async def test_zones(appliance: Gtw08Appliance) -> None:
     assert direct.room_setpoint == 20.5
     assert direct.room_setpoint_manual == 21
     assert dhw.function is ZoneFunction.DHW_TANK
+    assert dhw.zone_type is ZoneType.DHW
+    assert dhw.name == "DHW"
+    assert direct.zone_type is ZoneType.CH_ONLY
+    assert direct.name == "CIRCA1"
     assert dhw.function.is_dhw
     assert mixing.number == 3
     assert mixing.mode is ZoneMode.OFF
@@ -424,6 +429,25 @@ async def test_a_zone_on_holiday(
     await appliance.async_update_readings()
 
     assert appliance.zone_slots[1].mode is ZoneMode.HOLIDAY
+
+
+@pytest.mark.parametrize(
+    ("words", "name"),
+    [
+        pytest.param([0, 0, 0], None, id="empty"),
+        pytest.param([0x4142, 0x0043, 0x4400], "AB", id="ends_at_zero"),
+        pytest.param([0x2020, 0x2020, 0x2020], None, id="blank"),
+    ],
+)
+async def test_zone_names(
+    mock_modbus_unit: MockModbusUnit, words: list[int], name: str | None
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.holding.update({642: words[0], 643: words[1], 644: words[2]})
+    appliance = Gtw08Appliance(mock_modbus_unit)
+    await appliance.async_update_readings()
+
+    assert appliance.zone_slots[1].name == name
 
 
 async def test_a_refused_zone_is_left_out_and_logged(

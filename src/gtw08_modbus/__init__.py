@@ -28,6 +28,7 @@ from .enums import (
     ZoneActivity,
     ZoneFunction,
     ZoneMode,
+    ZoneType,
 )
 from .errors import (
     GatewayNotReadyError,
@@ -78,4 +79,5 @@ __all__ = [
     "ZoneActivity",
     "ZoneFunction",
     "ZoneMode",
+    "ZoneType",
 ]
