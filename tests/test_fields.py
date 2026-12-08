@@ -137,12 +137,8 @@ EXPECTED_BOARDS = [
 
 EXPECTED_ZONES: dict[int, dict[str, dict[str, Any]]] = {
     1: {
-        "config": {
-            "zone_type": ZoneType.CH_ONLY,
-            "function_code": 1,
-            "short_name": "CIRCA1",
-            "device_type": 0x0204,
-        },
+        "config": {"function_code": 1, "device_type": 0x0204},
+        "identity": {"zone_type": ZoneType.CH_ONLY, "short_name": "CIRCA1"},
         "settings": {
             "flow_setpoint_fixed": 40,
             "mode_setting": ZoneMode.SCHEDULING,
@@ -162,12 +158,8 @@ EXPECTED_ZONES: dict[int, dict[str, dict[str, Any]]] = {
         },
     },
     2: {
-        "config": {
-            "zone_type": ZoneType.DHW,
-            "function_code": 6,
-            "short_name": "DHW",
-            "device_type": 0x0204,
-        },
+        "config": {"function_code": 6, "device_type": 0x0204},
+        "identity": {"zone_type": ZoneType.DHW, "short_name": "DHW"},
         "settings": {
             "flow_setpoint_fixed": 0,
             "mode_setting": ZoneMode.MANUAL,
@@ -187,12 +179,8 @@ EXPECTED_ZONES: dict[int, dict[str, dict[str, Any]]] = {
         },
     },
     3: {
-        "config": {
-            "zone_type": ZoneType.CH_ONLY,
-            "function_code": 2,
-            "short_name": "CIRCB",
-            "device_type": 0x1904,
-        },
+        "config": {"function_code": 2, "device_type": 0x1904},
+        "identity": {"zone_type": ZoneType.CH_ONLY, "short_name": "CIRCB"},
         "settings": {
             "flow_setpoint_fixed": 0,
             "mode_setting": ZoneMode.OFF,

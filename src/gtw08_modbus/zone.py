@@ -21,13 +21,18 @@ ZONE_STRIDE = 512
 class ZoneConfig(Gtw08Component):
     """What a zone is. Read once, at setup."""
 
-    zone_type = enum8(640, ZoneType)
     function_code = uint8(641)
     """Display code CP02X, undecoded."""
-    short_name = string(642, 3)
-    """The name the appliance's display shows, such as ``CIRCA1``."""
     device_type = uint16(645)
     """The board that drives the zone, coded like ``Board.device_type``."""
+
+
+class ZoneIdentity(Gtw08Component):
+    """What the appliance calls a zone. Read once, at setup, if the gateway has it."""
+
+    zone_type = enum8(640, ZoneType)
+    short_name = string(642, 3)
+    """The name the appliance's display shows, such as ``CIRCA1``."""
 
 
 class ZoneSettings(Gtw08Component):
@@ -89,6 +94,8 @@ class Zone:
         offset = zone_offset(number)
         self.number = number
         self.config = ZoneConfig(unit, base_offset=offset)
+        # Setup reads this, and leaves it None when the gateway refuses it
+        self.identity: ZoneIdentity | None = None
         self.readings = ZoneReadings(unit, base_offset=offset)
         self.settings = ZoneSettings(unit, base_offset=offset)
 
@@ -108,13 +115,14 @@ class Zone:
     @property
     def zone_type(self) -> ZoneType | None:
         """The kind of demand the zone makes."""
-        return self.config.zone_type
+        return None if self.identity is None else self.identity.zone_type
 
     @property
     def name(self) -> str | None:
         """The zone's short name from the appliance's display, if it has one."""
         # The string ends at its first zero byte when it is shorter than 6 characters
-        name = (self.config.short_name or "").split("\x00", 1)[0].strip()
+        short_name = None if self.identity is None else self.identity.short_name
+        name = (short_name or "").split("\x00", 1)[0].strip()
         return name or None
 
     @property

@@ -437,6 +437,7 @@ async def test_a_zone_on_holiday(
         pytest.param([0, 0, 0], None, id="empty"),
         pytest.param([0x4142, 0x0043, 0x4400], "AB", id="ends_at_zero"),
         pytest.param([0x2020, 0x2020, 0x2020], None, id="blank"),
+        pytest.param([0xC341, 0x4243, 0x0000], "ABC", id="non_ascii_dropped"),
     ],
 )
 async def test_zone_names(
@@ -461,6 +462,22 @@ async def test_a_refused_zone_is_left_out_and_logged(
 
     assert list(appliance.zone_slots) == [1, 3]
     assert "Zone 2 refuses its registers" in caplog.text
+
+
+async def test_a_zone_without_a_name_is_kept(
+    mock_modbus_unit: MockModbusUnit,
+) -> None:
+    seed(mock_modbus_unit)
+    mock_modbus_unit.fail_read(1152, IllegalDataAddressError())
+    appliance = Gtw08Appliance(mock_modbus_unit)
+    await appliance.async_update_readings()
+
+    dhw = appliance.zone_slots[2]
+    assert dhw.function is ZoneFunction.DHW_TANK
+    assert dhw.zone_type is None
+    assert dhw.name is None
+    assert appliance.zone_slots[1].name == "CIRCA1"
+    assert await appliance.async_read_raw()
 
 
 async def test_zone_count_bounds_the_probe(mock_modbus_unit: MockModbusUnit) -> None:
